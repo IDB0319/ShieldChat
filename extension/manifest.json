@@ -1,0 +1,39 @@
+{
+  "manifest_version": 3,
+  "name": "职场语言优化助手",
+  "version": "1.0.0",
+  "description": "帮助职场新人优化语言表达的浏览器插件",
+  "permissions": [
+    "activeTab",
+    "storage",
+    "clipboardWrite"
+  ],
+  "host_permissions": [
+    "https://*.wx.work.weixin.qq.com/*",
+    "https://*.dingtalk.com/*",
+    "https://*.feishu.cn/*",
+    "https://wx.qq.com/*",
+    "https://qzone.qq.com/*",
+    "https://api.siliconflow.cn/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.wx.work.weixin.qq.com/*",
+        "https://*.dingtalk.com/*",
+        "https://*.feishu.cn/*",
+        "https://wx.qq.com/*",
+        "https://qzone.qq.com/*"
+      ],
+      "js": ["content.js"],
+      "css": ["styles.css"],
+      "run_at": "document_end"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  }
+}

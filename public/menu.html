@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>菜单</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    overflow: hidden;
+  }
+
+  .context-menu {
+    width: 190px;
+    max-height: 320px;
+    background: rgba(28, 28, 28, 0.98);
+    border-radius: 12px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+    padding: 4px 0;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+  }
+
+  .context-menu-item {
+    display: flex;
+    align-items: center;
+    padding: 11px 16px;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 13px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    cursor: default;
+    transition: background-color 0.08s ease;
+    white-space: nowrap;
+    user-select: none;
+    line-height: 1.4;
+  }
+
+  .context-menu-item:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .context-menu-item:active {
+    background-color: rgba(255, 255, 255, 0.12);
+  }
+
+  .context-menu-divider {
+    height: 1px;
+    background-color: rgba(255, 255, 255, 0.06);
+    margin: 4px 0;
+  }
+</style>
+</head>
+<body>
+  <div class="context-menu" id="contextMenu">
+    <div class="context-menu-item" id="menuOpenPopup">打开优化窗口</div>
+    <div class="context-menu-divider"></div>
+    <div class="context-menu-item" id="menuHide">隐藏悬浮球</div>
+    <div class="context-menu-divider"></div>
+    <div class="context-menu-item" id="menuQuit">退出应用</div>
+  </div>
+
+  <script>
+    const invoke = window.__TAURI_INTERNALS__.invoke
+    const currentLabel = window.__TAURI_INTERNALS__.metadata.currentWindow.label
+
+    document.getElementById('menuOpenPopup').addEventListener('click', async () => {
+      try {
+        // Get pet position and show popup next to it
+        const petPos = await invoke('plugin:window|outer_position', { label: 'pet' })
+        await invoke('plugin:window|set_position', { label: 'popup', x: petPos.x + 80, y: petPos.y })
+        await invoke('plugin:window|show', { label: 'popup' })
+        await invoke('plugin:window|set_focus', { label: 'popup' })
+      } catch (e) { console.error(e) }
+      window.close()
+    })
+
+    document.getElementById('menuHide').addEventListener('click', async () => {
+      try {
+        await invoke('plugin:window|hide', { label: 'pet' })
+      } catch (e) { console.error(e) }
+      window.close()
+    })
+
+    document.getElementById('menuQuit').addEventListener('click', async () => {
+      await invoke('quit_app')
+      window.close()
+    })
+
+    window.addEventListener('blur', () => window.close())
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') window.close()
+    })
+  </script>
+</body>
+</html>

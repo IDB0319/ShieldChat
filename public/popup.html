@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>优化</title>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  body {
+    width: 450px;
+    min-height: 80px;
+    background: transparent;
+    overflow: hidden;
+  }
+
+  .popup-container {
+    width: 100%;
+    min-height: 80px;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(12px);
+    border-radius: 16px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+    border: 1px solid rgba(102, 126, 234, 0.15);
+    overflow: hidden;
+    -webkit-app-region: drag;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .input-area {
+    width: 100%;
+    min-height: 80px;
+    max-height: 300px;
+    padding: 16px;
+    border: none;
+    resize: none;
+    font-size: 14px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    outline: none;
+    background: transparent;
+    line-height: 1.5;
+    -webkit-app-region: no-drag;
+  }
+
+  .input-area::placeholder {
+    color: #aaa;
+  }
+
+  .loading-overlay {
+    display: none;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(255, 255, 255, 0.7);
+    border-radius: 16px;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    color: #666;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-app-region: no-drag;
+  }
+  .loading-overlay.show {
+    display: flex;
+  }
+
+  .popup-container {
+    position: relative;
+  }
+</style>
+</head>
+<body>
+  <div class="popup-container" id="popupContainer">
+    <textarea class="input-area" id="inputArea" placeholder="输入你想要表达的意思，AI将帮你优化..."></textarea>
+    <div class="loading-overlay" id="loadingOverlay">优化中...</div>
+  </div>
+
+  <script>
+    const invoke = window.__TAURI_INTERNALS__.invoke
+    const currentLabel = window.__TAURI_INTERNALS__.metadata.currentWindow.label
+
+    const inputArea = document.getElementById('inputArea')
+    const loadingOverlay = document.getElementById('loadingOverlay')
+
+    const API_KEY = 'sk-tntaotqpbpahoyhfxpqfugytewcmfebocxviunjxxzmdtymd'
+    const BASE_URL = 'https://api.siliconflow.cn/v1'
+
+    async function optimizeText() {
+      const text = inputArea.value.trim()
+      if (!text) return
+
+      loadingOverlay.classList.add('show')
+      try {
+        const response = await fetch(`${BASE_URL}/chat/completions`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${API_KEY}`
+          },
+          body: JSON.stringify({
+            model: 'Qwen/Qwen2.5-7B-Instruct',
+            messages: [
+              {
+                role: 'system',
+                content: '你是一个职场语言优化助手，专门帮助职场新人优化他们的语言表达。请根据输入内容，提供更专业、礼貌、得体的职场表达。优化后的内容应该保持原意，但更加符合职场沟通规范。'
+              },
+              {
+                role: 'user',
+                content: `请优化以下职场语言：\n${text}`
+              }
+            ],
+            temperature: 0.7
+          })
+        })
+
+        const data = await response.json()
+        const optimized = data.choices[0].message.content
+        inputArea.value = optimized
+      } catch (error) {
+        console.error('优化失败:', error)
+        inputArea.value = '优化失败，请重试'
+      } finally {
+        loadingOverlay.classList.remove('show')
+      }
+    }
+
+    inputArea.addEventListener('keydown', async (e) => {
+      if (e.key === 'Enter' && e.ctrlKey) {
+        e.preventDefault()
+        await optimizeText()
+      }
+    })
+
+    inputArea.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        invoke('plugin:window|hide', { label: currentLabel })
+      }
+    })
+
+    // Double-click on container to close
+    document.getElementById('popupContainer').addEventListener('dblclick', () => {
+      invoke('plugin:window|hide', { label: currentLabel })
+    })
+
+    // Focus input on show
+    inputArea.focus()
+  </script>
+</body>
+</html>

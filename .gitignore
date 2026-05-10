@@ -1,0 +1,39 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Claude Code
+.claude/
+
+# Electron desktop-app build output
+desktop-app/dist/
+desktop-app/chi_sim.traineddata
+desktop-app/icon_base64.txt
+
+# Personal draft documents
+English_Introduction.md
+GitHub上传与开源指南.md
+【Code With SOLO】用TRAE SOLO给社恐星人做了个「话盾」.md
+桌面悬浮球桌宠-技术实现指令.md
+社区帖子-参赛作品.md

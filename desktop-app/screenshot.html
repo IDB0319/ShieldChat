@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>截图选区</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    cursor: crosshair;
+    background: #000;
+  }
+  canvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+  }
+  .toolbar {
+    position: fixed;
+    bottom: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(30, 30, 30, 0.95);
+    border-radius: 8px;
+    padding: 8px 16px;
+    display: none;
+    align-items: center;
+    gap: 12px;
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 13px;
+    z-index: 100;
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.1);
+    user-select: none;
+    pointer-events: auto;
+  }
+  .toolbar.show { display: flex; }
+  .toolbar .btn-confirm {
+    background: #1a73e8;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    padding: 6px 16px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .toolbar .btn-confirm:hover { background: #1557b0; }
+  .toolbar .btn-cancel {
+    background: transparent;
+    color: #aaa;
+    border: none;
+    padding: 6px 12px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .toolbar .btn-cancel:hover { color: #fff; }
+  .toolbar .size-info {
+    color: #999;
+    min-width: 90px;
+    text-align: center;
+    font-size: 12px;
+  }
+  .hint {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255,255,255,0.7);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 14px;
+    z-index: 100;
+    background: rgba(0,0,0,0.5);
+    padding: 8px 20px;
+    border-radius: 6px;
+    user-select: none;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="mainCanvas"></canvas>
+<div class="hint">拖拽选择识别区域 · Enter 确认 · Esc 取消</div>
+<div class="toolbar" id="toolbar">
+  <span class="size-info" id="sizeInfo"></span>
+  <button class="btn-confirm" id="confirmBtn">✓ 识别</button>
+  <button class="btn-cancel" id="cancelBtn">取消</button>
+</div>
+<script>
+const canvas = document.getElementById('mainCanvas')
+const ctx = canvas.getContext('2d')
+const toolbar = document.getElementById('toolbar')
+const sizeInfo = document.getElementById('sizeInfo')
+const confirmBtn = document.getElementById('confirmBtn')
+const cancelBtn = document.getElementById('cancelBtn')
+
+// Set canvas to full window size
+canvas.width = window.innerWidth
+canvas.height = window.innerHeight
+
+let screenshotImg = new Image()
+let isSelecting = false
+let hasSelection = false
+let startX = 0, startY = 0
+let endX = 0, endY = 0
+
+// Load screenshot data from main process
+;(async () => {
+  try {
+    const dataUrl = await window.electronAPI?.getScreenshotData()
+    if (!dataUrl) {
+      window.electronAPI?.cancelCapture()
+      return
+    }
+    await new Promise((resolve, reject) => {
+      screenshotImg.onload = resolve
+      screenshotImg.onerror = reject
+      screenshotImg.src = dataUrl
+    })
+    drawFrame()
+  } catch (e) {
+    console.error('Failed to load screenshot:', e)
+    window.electronAPI?.cancelCapture()
+  }
+})()
+
+function getSel() {
+  return {
+    x: Math.min(startX, endX),
+    y: Math.min(startY, endY),
+    w: Math.abs(endX - startX),
+    h: Math.abs(endY - startY)
+  }
+}
+
+function drawFrame() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+
+  // Draw screenshot filling the canvas
+  ctx.drawImage(screenshotImg, 0, 0, canvas.width, canvas.height)
+
+  if (hasSelection || isSelecting) {
+    const sel = getSel()
+
+    // Dark overlay outside selection
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)'
+    ctx.fillRect(0, 0, canvas.width, sel.y)                           // top
+    ctx.fillRect(0, sel.y + sel.h, canvas.width, canvas.height - sel.y - sel.h) // bottom
+    ctx.fillRect(0, sel.y, sel.x, sel.h)                               // left
+    ctx.fillRect(sel.x + sel.w, sel.y, canvas.width - sel.x - sel.w, sel.h) // right
+
+    // Selection border
+    ctx.strokeStyle = '#1a73e8'
+    ctx.lineWidth = 2.5
+    ctx.strokeRect(sel.x, sel.y, sel.w, sel.h)
+
+    // Corner handles
+    const hs = 5 // handle size half
+    ctx.fillStyle = '#ffffff'
+    ctx.strokeStyle = '#1a73e8'
+    ctx.lineWidth = 1.5
+    const corners = [
+      [sel.x, sel.y],
+      [sel.x + sel.w, sel.y],
+      [sel.x, sel.y + sel.h],
+      [sel.x + sel.w, sel.y + sel.h]
+    ]
+    corners.forEach(([cx, cy]) => {
+      ctx.fillRect(cx - hs, cy - hs, hs * 2, hs * 2)
+      ctx.strokeRect(cx - hs, cy - hs, hs * 2, hs * 2)
+    })
+  }
+
+  // Update toolbar
+  if (hasSelection) {
+    const sel = getSel()
+    sizeInfo.textContent = `${sel.w} × ${sel.h}`
+    toolbar.classList.add('show')
+  } else {
+    toolbar.classList.remove('show')
+  }
+}
+
+// --- Mouse events ---
+canvas.addEventListener('mousedown', (e) => {
+  isSelecting = true
+  hasSelection = false
+  startX = e.clientX
+  startY = e.clientY
+  endX = e.clientX
+  endY = e.clientY
+})
+
+canvas.addEventListener('mousemove', (e) => {
+  if (!isSelecting) return
+  endX = Math.max(0, Math.min(e.clientX, canvas.width))
+  endY = Math.max(0, Math.min(e.clientY, canvas.height))
+  drawFrame()
+})
+
+canvas.addEventListener('mouseup', () => {
+  if (!isSelecting) return
+  isSelecting = false
+  const sel = getSel()
+  if (sel.w > 10 && sel.h > 10) {
+    hasSelection = true
+  } else {
+    hasSelection = false
+  }
+  drawFrame()
+})
+
+// Double-click to confirm
+canvas.addEventListener('dblclick', (e) => {
+  if (!hasSelection) return
+  const sel = getSel()
+  if (e.clientX >= sel.x && e.clientX <= sel.x + sel.w &&
+      e.clientY >= sel.y && e.clientY <= sel.y + sel.h) {
+    confirmSelection()
+  }
+})
+
+// --- Toolbar buttons ---
+confirmBtn.addEventListener('click', confirmSelection)
+cancelBtn.addEventListener('click', cancelSelection)
+
+// --- Keyboard ---
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') cancelSelection()
+  if (e.key === 'Enter' && hasSelection) confirmSelection()
+})
+
+function confirmSelection() {
+  if (!hasSelection) return
+  const sel = getSel()
+  if (sel.w < 5 || sel.h < 5) return
+
+  // Crop selected region from screenshot
+  const scaleX = screenshotImg.naturalWidth / canvas.width
+  const scaleY = screenshotImg.naturalHeight / canvas.height
+
+  const cropCanvas = document.createElement('canvas')
+  cropCanvas.width = Math.round(sel.w * scaleX)
+  cropCanvas.height = Math.round(sel.h * scaleY)
+  const cropCtx = cropCanvas.getContext('2d')
+  cropCtx.drawImage(
+    screenshotImg,
+    Math.round(sel.x * scaleX), Math.round(sel.y * scaleY),
+    Math.round(sel.w * scaleX), Math.round(sel.h * scaleY),
+    0, 0, cropCanvas.width, cropCanvas.height
+  )
+
+  const croppedDataUrl = cropCanvas.toDataURL('image/png')
+  window.electronAPI?.sendCroppedImage(croppedDataUrl)
+}
+
+function cancelSelection() {
+  window.electronAPI?.cancelCapture()
+}
+</script>
+</body>
+</html>

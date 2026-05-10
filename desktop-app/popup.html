@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>职场语言优化助手</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    .popup-container {
+      width: 100%;
+      height: 100%;
+      min-height: 300px;
+      background: rgba(255, 255, 255, 0.98);
+      border-radius: 16px;
+      box-shadow: 0 8px 40px rgba(0, 0, 0, 0.18), 0 2px 10px rgba(0, 0, 0, 0.06);
+      border: 1px solid rgba(102, 126, 234, 0.12);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ===== Header ===== */
+    .popup-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+      flex-shrink: 0;
+    }
+
+    .popup-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #333;
+    }
+
+    .popup-close {
+      width: 24px;
+      height: 24px;
+      border: none;
+      background: none;
+      cursor: pointer;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #999;
+      font-size: 16px;
+      transition: all 0.15s ease;
+    }
+
+    .popup-close:hover {
+      background: rgba(0, 0, 0, 0.06);
+      color: #333;
+    }
+
+    /* ===== States Container ===== */
+    .states-container {
+      flex: 1;
+      position: relative;
+      overflow-y: auto;
+    }
+
+    .state-view {
+      display: none;
+      padding: 16px;
+      height: 100%;
+    }
+
+    .state-view.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ===== State: INPUT ===== */
+    .input-area {
+      width: 100%;
+      flex: 1;
+      min-height: 80px;
+      padding: 12px;
+      border: 1.5px solid rgba(0, 0, 0, 0.1);
+      border-radius: 10px;
+      resize: none;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      background: #f8f9fa;
+      transition: border-color 0.2s ease;
+      line-height: 1.6;
+    }
+
+    .input-area:focus {
+      border-color: #667eea;
+      background: #fff;
+    }
+
+    .input-area::placeholder {
+      color: #aaa;
+    }
+
+    .hint-text {
+      text-align: center;
+      color: #999;
+      font-size: 12px;
+      margin-top: 10px;
+      flex-shrink: 0;
+    }
+
+    /* ===== State: LOADING (shared) ===== */
+    .loading-view {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 20px;
+    }
+
+    .loading-view.active {
+      display: flex;
+    }
+
+    .loading-spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid rgba(102, 126, 234, 0.15);
+      border-top: 3px solid #667eea;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .loading-text {
+      margin-top: 16px;
+      color: #666;
+      font-size: 14px;
+    }
+
+    /* ===== State: INFO_COLLECTION ===== */
+    .analysis-text {
+      background: #f0f4ff;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13px;
+      color: #444;
+      line-height: 1.5;
+      margin-bottom: 16px;
+      border-left: 3px solid #667eea;
+      flex-shrink: 0;
+    }
+
+    .form-fields {
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .info-field {
+      margin-bottom: 12px;
+    }
+
+    .info-field label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: #555;
+      margin-bottom: 4px;
+    }
+
+    .info-field input,
+    .info-field textarea {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1.5px solid rgba(0, 0, 0, 0.1);
+      border-radius: 8px;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+      background: #f8f9fa;
+      transition: border-color 0.2s ease;
+      line-height: 1.5;
+    }
+
+    .info-field input:focus,
+    .info-field textarea:focus {
+      border-color: #667eea;
+      background: #fff;
+    }
+
+    .info-field textarea {
+      min-height: 60px;
+      resize: vertical;
+    }
+
+    /* ===== Buttons ===== */
+    .button-group {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      flex-shrink: 0;
+    }
+
+    .button-group .btn {
+      flex: 1;
+    }
+
+    .btn {
+      padding: 9px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-family: inherit;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      opacity: 0.9;
+    }
+
+    .btn-secondary {
+      background: #f0f0f0;
+      color: #555;
+    }
+
+    .btn-secondary:hover {
+      background: #e5e5e5;
+    }
+
+    /* ===== State: RESULT ===== */
+    .result-text {
+      flex: 1;
+      padding: 12px;
+      border: 1.5px solid rgba(0, 0, 0, 0.1);
+      border-radius: 10px;
+      font-size: 14px;
+      line-height: 1.7;
+      background: #f8f9fa;
+      color: #333;
+      white-space: pre-wrap;
+      overflow-y: auto;
+      user-select: text;
+    }
+
+    .result-meta {
+      font-size: 11px;
+      color: #999;
+      margin-top: 6px;
+      flex-shrink: 0;
+    }
+
+    /* ===== State: ERROR ===== */
+    .error-view {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 20px;
+    }
+
+    .error-view.active {
+      display: flex;
+    }
+
+    .error-icon {
+      font-size: 36px;
+      margin-bottom: 12px;
+    }
+
+    .error-text {
+      color: #e74c3c;
+      font-size: 14px;
+      text-align: center;
+      line-height: 1.5;
+      margin-bottom: 16px;
+    }
+
+    /* ===== Scrollbar ===== */
+    .states-container::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .states-container::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .states-container::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.15);
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="popup-container" id="popupContainer">
+    <!-- Header -->
+    <div class="popup-header">
+      <span class="popup-title">职场语言优化</span>
+      <button class="popup-close" id="btnClose">✕</button>
+    </div>
+
+    <!-- States Container -->
+    <div class="states-container" id="statesContainer">
+
+      <!-- State: INPUT -->
+      <div class="state-view" id="stateInput">
+        <textarea class="input-area" id="inputArea" placeholder="输入你想要表达的意思，AI将帮你分析并优化..."></textarea>
+        <div class="hint-text">按 Ctrl+Enter 提交分析</div>
+      </div>
+
+      <!-- State: LOADING (shared for analyzing & searching) -->
+      <div class="loading-view" id="stateLoading">
+        <div class="loading-spinner"></div>
+        <div class="loading-text" id="loadingText">正在分析...</div>
+      </div>
+
+      <!-- State: INFO_COLLECTION -->
+      <div class="state-view" id="stateInfoCollection">
+        <div class="analysis-text" id="analysisText"></div>
+        <div class="form-fields" id="formFields"></div>
+        <div class="button-group">
+          <button class="btn btn-primary" id="btnContinue">继续</button>
+        </div>
+      </div>
+
+      <!-- State: RESULT -->
+      <div class="state-view" id="stateResult">
+        <div class="result-text" id="resultText"></div>
+        <div class="result-meta" id="resultMeta"></div>
+        <div class="button-group">
+          <button class="btn btn-secondary" id="btnCopy">复制结果</button>
+          <button class="btn btn-primary" id="btnNew">新请求</button>
+        </div>
+      </div>
+
+      <!-- State: ERROR -->
+      <div class="error-view" id="stateError">
+        <div class="error-icon">⚠️</div>
+        <div class="error-text" id="errorText"></div>
+        <div class="button-group">
+          <button class="btn btn-primary" id="btnRetry">重试</button>
+          <button class="btn btn-secondary" id="btnBack">返回</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // ===== State Machine =====
+    const STATE = {
+      INPUT: 'input',
+      ANALYZING: 'analyzing',
+      INFO_COLLECTION: 'info_collection',
+      SEARCHING: 'searching',
+      RESULT: 'result',
+      ERROR: 'error'
+    }
+
+    let currentState = STATE.INPUT
+    let sessionData = {
+      originalInput: '',
+      analysisResult: null,
+      missingFields: [],
+      filledInfo: {},
+      templateContent: '',
+      templateSource: '',
+      finalResult: '',
+      errorMessage: ''
+    }
+
+    // DOM refs
+    const $stateInput = document.getElementById('stateInput')
+    const $stateLoading = document.getElementById('stateLoading')
+    const $stateInfoCollection = document.getElementById('stateInfoCollection')
+    const $stateResult = document.getElementById('stateResult')
+    const $stateError = document.getElementById('stateError')
+    const $inputArea = document.getElementById('inputArea')
+    const $loadingText = document.getElementById('loadingText')
+    const $analysisText = document.getElementById('analysisText')
+    const $formFields = document.getElementById('formFields')
+    const $resultText = document.getElementById('resultText')
+    const $resultMeta = document.getElementById('resultMeta')
+    const $errorText = document.getElementById('errorText')
+
+    // ===== State Transitions =====
+    function setState(newState) {
+      // Hide all states
+      ;[
+        $stateInput, $stateLoading, $stateInfoCollection,
+        $stateResult, $stateError
+      ].forEach(el => el.classList.remove('active'))
+
+      currentState = newState
+
+      switch (newState) {
+        case STATE.INPUT:
+          $stateInput.classList.add('active')
+          setTimeout(() => $inputArea.focus(), 100)
+          break
+        case STATE.ANALYZING:
+          $stateLoading.classList.add('active')
+          $loadingText.textContent = '正在分析你的需求...'
+          break
+        case STATE.INFO_COLLECTION:
+          $stateInfoCollection.classList.add('active')
+          break
+        case STATE.SEARCHING:
+          $stateLoading.classList.add('active')
+          $loadingText.textContent = '正在搜索模板并优化...'
+          break
+        case STATE.RESULT:
+          $stateResult.classList.add('active')
+          break
+        case STATE.ERROR:
+          $stateError.classList.add('active')
+          break
+      }
+    }
+
+    // ===== Step 1: Submit -> Analyze =====
+    async function handleSubmit() {
+      const input = $inputArea.value.trim()
+      if (!input) {
+        $inputArea.focus()
+        $inputArea.style.borderColor = '#e74c3c'
+        setTimeout(() => { $inputArea.style.borderColor = '' }, 1500)
+        return
+      }
+
+      sessionData.originalInput = input
+      setState(STATE.ANALYZING)
+
+      try {
+        const result = await window.electronAPI?.analyzeRequest(input)
+
+        if (!result || !result.success) {
+          throw new Error(result?.error || '分析请求失败')
+        }
+
+        sessionData.analysisResult = result
+        sessionData.missingFields = result.missingFields || []
+
+        if (sessionData.missingFields.length === 0) {
+          // 无需补充信息，直接进入搜索
+          await handleSearch()
+        } else {
+          renderAnalysis()
+          setState(STATE.INFO_COLLECTION)
+        }
+      } catch (error) {
+        console.error('分析失败:', error)
+        sessionData.errorMessage = error.message || '分析失败，请重试'
+        showError(sessionData.errorMessage)
+      }
+    }
+
+    // ===== Render Analysis & Missing Fields =====
+    function renderAnalysis() {
+      const result = sessionData.analysisResult
+      if (result && result.analysis) {
+        $analysisText.textContent = result.analysis
+      }
+
+      $formFields.innerHTML = ''
+
+      sessionData.missingFields.forEach((field) => {
+        const fieldDiv = document.createElement('div')
+        fieldDiv.className = 'info-field'
+
+        const label = document.createElement('label')
+        label.textContent = field.label || field.key
+        label.htmlFor = 'field_' + field.key
+
+        let input
+        if (field.type === 'textarea') {
+          input = document.createElement('textarea')
+          input.rows = 3
+        } else {
+          input = document.createElement('input')
+          input.type = field.type === 'date' ? 'date' : 'text'
+        }
+
+        input.id = 'field_' + field.key
+        input.dataset.key = field.key
+        input.dataset.label = field.label || field.key
+        input.placeholder = field.placeholder || ''
+        input.autocomplete = 'off'
+
+        if (sessionData.filledInfo[field.key]) {
+          input.value = sessionData.filledInfo[field.key]
+        }
+
+        // Enter key in input field -> focus next or continue
+        if (input.tagName === 'INPUT') {
+          input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              const allInputs = $formFields.querySelectorAll('input, textarea')
+              const idx = Array.from(allInputs).indexOf(input)
+              if (idx < allInputs.length - 1) {
+                allInputs[idx + 1].focus()
+              } else {
+                handleContinue()
+              }
+            }
+          })
+        }
+
+        fieldDiv.appendChild(label)
+        fieldDiv.appendChild(input)
+        $formFields.appendChild(fieldDiv)
+      })
+
+      // 自动聚焦第一个字段
+      setTimeout(() => {
+        const firstInput = $formFields.querySelector('input, textarea')
+        if (firstInput) firstInput.focus()
+      }, 100)
+    }
+
+    // ===== Step 2: Collect Info -> Continue =====
+    function handleContinue() {
+      const inputs = $formFields.querySelectorAll('input, textarea')
+      sessionData.filledInfo = {}
+
+      inputs.forEach((input) => {
+        const key = input.dataset.key
+        const value = input.value.trim()
+        if (key) {
+          sessionData.filledInfo[key] = value
+        }
+      })
+
+      handleSearch()
+    }
+
+    // ===== Step 3: Search Templates & Step 4: Optimize =====
+    async function handleSearch() {
+      setState(STATE.SEARCHING)
+
+      try {
+        // 构建完整输入文本
+        const result = sessionData.analysisResult
+        let completeInput = sessionData.originalInput
+
+        if (sessionData.missingFields.length > 0 && Object.keys(sessionData.filledInfo).length > 0) {
+          completeInput += '\n\n补充信息：'
+          for (const [key, value] of Object.entries(sessionData.filledInfo)) {
+            if (value) {
+              completeInput += `\n${key}: ${value}`
+            }
+          }
+        }
+
+        sessionData.completeInput = completeInput
+
+        // 搜索模板
+        const searchQuery = result?.templateType || sessionData.originalInput
+        const searchResult = await window.electronAPI?.searchTemplates(searchQuery)
+
+        let templateContent = ''
+        let templateSource = ''
+
+        if (searchResult && searchResult.success) {
+          templateContent = searchResult.templateContent || ''
+          templateSource = searchResult.message || ''
+          if (searchResult.source === 'local') {
+            templateSource = '参考模板：' + searchResult.templateType
+          } else if (searchResult.source === 'web') {
+            templateSource = '已获取网络模板参考'
+          }
+        }
+
+        sessionData.templateContent = templateContent
+        sessionData.templateSource = templateSource
+
+        // Final Optimization
+        await handleFinalOptimize(completeInput, templateContent, templateSource)
+      } catch (error) {
+        console.error('搜索/优化失败:', error)
+        sessionData.errorMessage = error.message || '处理失败，请重试'
+        showError(sessionData.errorMessage)
+      }
+    }
+
+    // ===== Step 4: Final Optimization =====
+    async function handleFinalOptimize(completeInput, templateContent, templateSource) {
+      try {
+        const optimizeResult = await window.electronAPI?.finalOptimize(completeInput, templateContent)
+
+        if (!optimizeResult || !optimizeResult.success) {
+          throw new Error(optimizeResult?.error || '优化失败')
+        }
+
+        sessionData.finalResult = optimizeResult.content
+
+        $resultText.textContent = optimizeResult.content
+        $resultMeta.textContent = templateSource || ''
+        setState(STATE.RESULT)
+      } catch (error) {
+        console.error('优化失败:', error)
+        sessionData.errorMessage = error.message || '优化失败，请重试'
+        showError(sessionData.errorMessage)
+      }
+    }
+
+    // ===== Error State =====
+    function showError(message) {
+      $errorText.textContent = message
+      setState(STATE.ERROR)
+    }
+
+    // ===== Retry from Error =====
+    function handleRetry() {
+      if (sessionData.analysisResult) {
+        handleSearch()
+      } else {
+        handleSubmit()
+      }
+    }
+
+    // ===== Back from Error =====
+    function handleErrorBack() {
+      resetFlow()
+    }
+
+    // ===== Copy Result =====
+    function copyResult() {
+      const text = $resultText.textContent
+      if (!text) return
+
+      navigator.clipboard.writeText(text).then(() => {
+        const btn = document.getElementById('btnCopy')
+        btn.textContent = '已复制 ✓'
+        setTimeout(() => { btn.textContent = '复制结果' }, 2000)
+      }).catch(() => {
+        const range = document.createRange()
+        range.selectNodeContents($resultText)
+        const selection = window.getSelection()
+        selection.removeAllRanges()
+        selection.addRange(range)
+        document.execCommand('copy')
+        selection.removeAllRanges()
+      })
+    }
+
+    // ===== Reset Flow =====
+    function resetFlow() {
+      sessionData = {
+        originalInput: '',
+        analysisResult: null,
+        missingFields: [],
+        filledInfo: {},
+        templateContent: '',
+        templateSource: '',
+        finalResult: '',
+        errorMessage: ''
+      }
+      $inputArea.value = ''
+      setState(STATE.INPUT)
+    }
+
+    // ===== Close Popup =====
+    function closePopup() {
+      window.electronAPI?.closePopup()
+    }
+
+    // ===== Event Handlers =====
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (currentState === STATE.INPUT) {
+          closePopup()
+        } else if (currentState === STATE.RESULT || currentState === STATE.ERROR) {
+          resetFlow()
+        } else if (currentState === STATE.INFO_COLLECTION) {
+          resetFlow()
+        }
+        return
+      }
+
+      // Ctrl+Enter in INPUT state
+      if (e.key === 'Enter' && e.ctrlKey && currentState === STATE.INPUT) {
+        e.preventDefault()
+        handleSubmit()
+      }
+    })
+
+    // Button handlers
+    document.getElementById('btnClose').addEventListener('click', closePopup)
+    document.getElementById('btnContinue').addEventListener('click', handleContinue)
+    document.getElementById('btnCopy').addEventListener('click', copyResult)
+    document.getElementById('btnNew').addEventListener('click', resetFlow)
+    document.getElementById('btnRetry').addEventListener('click', handleRetry)
+    document.getElementById('btnBack').addEventListener('click', handleErrorBack)
+
+    // Window blur -> close (only in INPUT state)
+    window.addEventListener('blur', () => {
+      if (currentState === STATE.INPUT) {
+        closePopup()
+      }
+    })
+
+    // Double-click on result to close
+    document.getElementById('stateResult').addEventListener('dblclick', closePopup)
+
+    // ===== Initialize: Check for pending OCR text =====
+    ;(async () => {
+      try {
+        const ocrText = await window.electronAPI?.getPendingOcrText()
+        if (ocrText) {
+          $inputArea.value = ocrText
+        }
+      } catch (e) {
+        // Ignore errors from OCR retrieval
+      }
+      setState(STATE.INPUT)
+    })()
+
+    console.log('Popup v2 initialized - 多步骤工作流')
+  </script>
+</body>
+</html>

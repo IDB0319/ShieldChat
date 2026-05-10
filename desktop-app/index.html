@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>职场语言优化助手</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: transparent;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    
+    .floating-ball {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      width: 50px;
+      height: 50px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border-radius: 50%;
+      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.6);
+      cursor: pointer;
+      transition: transform 300ms ease-in-out, box-shadow 200ms ease, opacity 300ms ease-in-out;
+      z-index: 10000;
+      -webkit-app-region: no-drag;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 20px;
+      border: 2px solid white;
+      pointer-events: auto;
+    }
+    
+    .floating-ball:hover {
+      transform: scale(1.15);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.7);
+    }
+    
+    .floating-ball.hidden {
+      opacity: 0;
+      transform: scale(0.8);
+      pointer-events: none;
+    }
+    
+    .floating-ball.edge-hidden {
+      transform: translateX(80px) scale(0.8);
+      opacity: 0;
+      pointer-events: none;
+    }
+    
+    .app-container {
+      position: fixed;
+      right: 20px;
+      bottom: 80px;
+      width: 450px;
+      min-height: 80px;
+      background: #ffffff;
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+      border: 1px solid rgba(102, 126, 234, 0.15);
+      overflow: hidden;
+      z-index: 999;
+      transform: translateY(20px);
+      opacity: 0;
+      visibility: hidden;
+      transition: all 300ms ease-in-out;
+      pointer-events: auto;
+    }
+    
+    .app-container.show {
+      transform: translateY(0);
+      opacity: 1;
+      visibility: visible;
+    }
+    
+    .app-container.hide {
+      transform: translateY(20px);
+      opacity: 0;
+      visibility: hidden;
+    }
+    
+    .app-container.idle-warning {
+      opacity: 0.7;
+    }
+    
+    .body {
+      padding: 0;
+    }
+    
+    .input-area {
+      width: 100%;
+      min-height: 80px;
+      max-height: 300px;
+      padding: 16px;
+      border: none;
+      border-radius: 16px;
+      resize: none;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      background: transparent;
+      transition: all 200ms ease;
+      -webkit-app-region: no-drag;
+      overflow-y: auto;
+      line-height: 1.5;
+    }
+    
+    .input-area::placeholder {
+      color: #999;
+    }
+  </style>
+</head>
+<body>
+  <div class="floating-ball" id="floatingBall">✨</div>
+  
+  <div class="app-container" id="appContainer">
+    <div class="body">
+      <textarea class="input-area" id="inputArea" placeholder="输入你想要表达的意思，AI将帮你优化..."></textarea>
+    </div>
+  </div>
+
+  <script>
+    const floatingBall = document.getElementById('floatingBall')
+    const appContainer = document.getElementById('appContainer')
+    const inputArea = document.getElementById('inputArea')
+    
+    let isVisible = false
+    let isDragging = false
+    let isEdgeHidden = false
+    let startX = 0
+    let startY = 0
+    let ballX = 0
+    let ballY = 0
+    let idleTimer = null
+    let warningTimer = null
+    let lastActivityTime = Date.now()
+    
+    const EDGE_THRESHOLD = 50
+    const IDLE_TIMEOUT = 5000
+    const WARNING_TIMEOUT = 3000
+    
+    // 双击悬浮球显示/隐藏弹窗
+    floatingBall.addEventListener('dblclick', (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      toggleDialog()
+    })
+    
+    // 单击悬浮球（防止双击时误触）
+    floatingBall.addEventListener('click', (e) => {
+      e.stopPropagation()
+    })
+    
+    // 输入框回车事件
+    inputArea.addEventListener('keydown', async (e) => {
+      if (e.key === 'Enter' && e.ctrlKey) {
+        e.preventDefault()
+        await optimizeText()
+      }
+    })
+    
+    // 输入框交互事件 - 重置空闲计时器
+    inputArea.addEventListener('focus', handleUserActivity)
+    inputArea.addEventListener('input', handleUserActivity)
+    inputArea.addEventListener('keydown', handleUserActivity)
+    inputArea.addEventListener('keyup', handleUserActivity)
+    
+    // 弹窗内鼠标移动事件
+    appContainer.addEventListener('mousemove', handleUserActivity)
+    appContainer.addEventListener('click', handleUserActivity)
+    
+    // 悬浮球拖拽
+    floatingBall.addEventListener('mousedown', (e) => {
+      if (isVisible) return
+      
+      isDragging = true
+      startX = e.clientX
+      startY = e.clientY
+      
+      const rect = floatingBall.getBoundingClientRect()
+      ballX = rect.left
+      ballY = rect.top
+      
+      e.preventDefault()
+      e.stopPropagation()
+      handleUserActivity()
+    })
+    
+    // 全局鼠标移动事件
+    document.addEventListener('mousemove', (e) => {
+      if (!isDragging) {
+        checkEdgeHide(e)
+        return
+      }
+      
+      const dx = e.clientX - startX
+      const dy = e.clientY - startY
+      
+      let newX = ballX + dx
+      let newY = ballY + dy
+      
+      const maxX = window.innerWidth - floatingBall.offsetWidth
+      const maxY = window.innerHeight - floatingBall.offsetHeight
+      newX = Math.max(0, Math.min(newX, maxX))
+      newY = Math.max(0, Math.min(newY, maxY))
+      
+      floatingBall.style.left = newX + 'px'
+      floatingBall.style.right = 'auto'
+      floatingBall.style.top = newY + 'px'
+      floatingBall.style.bottom = 'auto'
+      
+      ballX = newX
+      ballY = newY
+      
+      startX = e.clientX
+      startY = e.clientY
+    })
+    
+    document.addEventListener('mouseup', () => {
+      isDragging = false
+    })
+    
+    // 点击外部区域关闭弹窗
+    document.addEventListener('click', (e) => {
+      if (isVisible) {
+        const isClickOnPopup = appContainer.contains(e.target)
+        const isClickOnBall = floatingBall.contains(e.target)
+        
+        if (!isClickOnPopup && !isClickOnBall) {
+          hideDialog()
+        }
+      }
+    })
+    
+    // 边缘隐藏检测
+    function checkEdgeHide(e) {
+      // 鼠标移动到左边缘时隐藏悬浮球
+      if (e.clientX < EDGE_THRESHOLD && !isVisible && !isEdgeHidden) {
+        hideBallToEdge()
+      }
+      // 鼠标移开左边缘时显示悬浮球
+      else if (e.clientX >= EDGE_THRESHOLD && isEdgeHidden) {
+        showBallFromEdge()
+      }
+    }
+    
+    // 将悬浮球隐藏到边缘
+    function hideBallToEdge() {
+      isEdgeHidden = true
+      floatingBall.classList.add('edge-hidden')
+      console.log('[Edge Hide] Floating ball hidden to edge')
+    }
+    
+    // 从边缘显示悬浮球
+    function showBallFromEdge() {
+      isEdgeHidden = false
+      floatingBall.classList.remove('edge-hidden')
+      console.log('[Edge Hide] Floating ball shown from edge')
+    }
+    
+    // 处理用户活动
+    function handleUserActivity() {
+      lastActivityTime = Date.now()
+      
+      // 清除空闲计时器
+      if (idleTimer) {
+        clearTimeout(idleTimer)
+        idleTimer = null
+      }
+      
+      // 清除警告计时器
+      if (warningTimer) {
+        clearTimeout(warningTimer)
+        warningTimer = null
+      }
+      
+      // 移除警告状态
+      appContainer.classList.remove('idle-warning')
+      
+      // 如果弹窗可见，设置新的空闲计时器
+      if (isVisible) {
+        startIdleTimer()
+      }
+    }
+    
+    // 启动空闲计时器
+    function startIdleTimer() {
+      // 设置3秒警告
+      warningTimer = setTimeout(() => {
+        if (isVisible) {
+          appContainer.classList.add('idle-warning')
+          console.log('[Idle Warning] Popup opacity reduced - 2 seconds remaining')
+        }
+      }, WARNING_TIMEOUT)
+      
+      // 设置5秒自动关闭
+      idleTimer = setTimeout(() => {
+        if (isVisible) {
+          hideDialog()
+          console.log('[Idle Auto-Hide] Popup closed due to inactivity')
+        }
+      }, IDLE_TIMEOUT)
+    }
+    
+    // 显示/隐藏弹窗
+    function toggleDialog() {
+      if (isVisible) {
+        hideDialog()
+      } else {
+        showDialog()
+      }
+    }
+    
+    function showDialog() {
+      const ballRect = floatingBall.getBoundingClientRect()
+      const dialogWidth = appContainer.offsetWidth
+      const dialogHeight = appContainer.offsetHeight
+      
+      let dialogX = ballRect.left - (dialogWidth / 2) + (ballRect.width / 2)
+      let dialogY = ballRect.top - dialogHeight - 10
+      
+      dialogX = Math.max(0, Math.min(dialogX, window.innerWidth - dialogWidth))
+      dialogY = Math.max(0, Math.min(dialogY, window.innerHeight - dialogHeight))
+      
+      appContainer.style.left = dialogX + 'px'
+      appContainer.style.right = 'auto'
+      appContainer.style.top = dialogY + 'px'
+      appContainer.style.bottom = 'auto'
+      
+      appContainer.classList.remove('hide', 'idle-warning')
+      appContainer.classList.add('show')
+      floatingBall.classList.add('hidden')
+      isVisible = true
+      
+      handleUserActivity()
+      
+      setTimeout(() => {
+        inputArea.focus()
+      }, 200)
+      
+      console.log('[Popup] Opened at position:', dialogX, dialogY)
+    }
+    
+    function hideDialog() {
+      appContainer.classList.remove('show', 'idle-warning')
+      appContainer.classList.add('hide')
+      
+      // 清除计时器
+      if (idleTimer) {
+        clearTimeout(idleTimer)
+        idleTimer = null
+      }
+      if (warningTimer) {
+        clearTimeout(warningTimer)
+        warningTimer = null
+      }
+      
+      setTimeout(() => {
+        isVisible = false
+        floatingBall.classList.remove('hidden')
+      }, 300)
+      
+      console.log('[Popup] Closed')
+    }
+    
+    // 双击弹窗关闭
+    appContainer.addEventListener('dblclick', () => {
+      hideDialog()
+    })
+    
+    // 优化文本
+    async function optimizeText() {
+      const input = inputArea.value.trim()
+      if (!input) return
+      
+      try {
+        const result = await window.electronAPI?.optimizeText(input, 'unknown') || input
+        inputArea.value = result
+      } catch (error) {
+        console.error('优化失败:', error)
+        inputArea.value = '优化失败，请重试'
+      }
+    }
+    
+    // 测试日志输出
+    console.log('=== 悬浮球应用初始化完成 ===')
+    console.log('Edge Threshold:', EDGE_THRESHOLD + 'px')
+    console.log('Idle Timeout:', IDLE_TIMEOUT + 'ms')
+    console.log('Warning Timeout:', WARNING_TIMEOUT + 'ms')
+    console.log('=== 功能测试提示 ===')
+    console.log('1. 边缘隐藏: 将鼠标移到屏幕左边缘50px范围内')
+    console.log('2. 点击外部关闭: 打开弹窗后点击弹窗外部')
+    console.log('3. 空闲自动隐藏: 打开弹窗后等待5秒无操作')
+    console.log('4. 指针穿透: 点击悬浮球/弹窗以外区域测试')
+  </script>
+</body>
+</html>

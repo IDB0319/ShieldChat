@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>悬浮球</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 80px;
+      height: 80px;
+      background: transparent;
+      overflow: visible;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .floating-ball {
+      width: 50px;
+      height: 50px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border-radius: 50%;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+      cursor: grab;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 20px;
+      border: 2.5px solid rgba(255, 255, 255, 0.9);
+      user-select: none;
+      transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s ease;
+      will-change: transform;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      transform: translateZ(0);
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .floating-ball:hover {
+      transform: scale(1.15) translateZ(0);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.6);
+    }
+
+    .floating-ball:active {
+      cursor: grabbing;
+      transform: scale(1.1) translateZ(0);
+    }
+
+    .ball-glow {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.3) 0%, transparent 70%);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="floating-ball" id="floatingBall">
+    ✨
+    <div class="ball-glow"></div>
+  </div>
+
+  <script>
+    const floatingBall = document.getElementById('floatingBall')
+    
+    let isDragging = false
+    let mouseStartX = 0
+    let mouseStartY = 0
+    let windowStartX = 0
+    let windowStartY = 0
+
+    const WINDOW_SIZE = 80
+
+    floatingBall.addEventListener('mousedown', (e) => {
+      if (e.button === 0) {
+        isDragging = true
+        mouseStartX = e.screenX
+        mouseStartY = e.screenY
+        windowStartX = window.screenX
+        windowStartY = window.screenY
+        e.preventDefault()
+      }
+    })
+
+    function handleMouseMove(e) {
+      if (!isDragging) return
+      
+      const dx = e.screenX - mouseStartX
+      const dy = e.screenY - mouseStartY
+      
+      let newX = windowStartX + dx
+      let newY = windowStartY + dy
+      
+      const screenWidth = window.screen.width
+      const screenHeight = window.screen.height
+      
+      newX = Math.max(-20, Math.min(newX, screenWidth - WINDOW_SIZE + 20))
+      newY = Math.max(-20, Math.min(newY, screenHeight - WINDOW_SIZE + 20))
+      
+      window.moveTo(Math.round(newX), Math.round(newY))
+    }
+
+    function stopDragging() {
+      isDragging = false
+    }
+
+    window.addEventListener('mousemove', handleMouseMove)
+    window.addEventListener('mouseup', stopDragging)
+    window.addEventListener('blur', stopDragging)
+
+    floatingBall.addEventListener('dblclick', (e) => {
+      if (!isDragging) {
+        e.preventDefault()
+        window.electronAPI?.openPopup()
+      }
+    })
+
+    floatingBall.addEventListener('contextmenu', (e) => {
+      e.preventDefault()
+      const x = window.screenX + WINDOW_SIZE
+      const y = window.screenY
+      window.electronAPI?.openMenu(x, y)
+    })
+
+    window.electronAPI?.onChangeBallIcon((iconData) => {
+      floatingBall.style.background = `url(${iconData}) center/contain no-repeat, linear-gradient(135deg, #667eea 0%, #764ba2 100%)`
+      floatingBall.style.color = 'transparent'
+    })
+  </script>
+</body>
+</html>

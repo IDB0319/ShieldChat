@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>上下文菜单</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      display: flex;
+      align-items: flex-start;
+      justify-content: flex-start;
+      overflow: hidden;
+    }
+    
+    .context-menu {
+      width: 190px;
+      max-height: 320px;
+      background: rgba(28, 28, 28, 0.98);
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
+      padding: 4px 0;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+    
+    .context-menu-item {
+      display: flex;
+      align-items: center;
+      padding: 11px 16px;
+      color: rgba(255, 255, 255, 0.9);
+      font-size: 13px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      cursor: default;
+      transition: background-color 0.08s ease;
+      white-space: nowrap;
+      user-select: none;
+      line-height: 1.4;
+    }
+    
+    .context-menu-item:hover {
+      background-color: rgba(255, 255, 255, 0.08);
+    }
+    
+    .context-menu-item:active {
+      background-color: rgba(255, 255, 255, 0.12);
+    }
+    
+    .context-menu-divider {
+      height: 1px;
+      background-color: rgba(255, 255, 255, 0.06);
+      margin: 4px 0;
+    }
+    
+    #fileInput, #iconInput {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="context-menu" id="contextMenu">
+    <div class="context-menu-item" id="menuOpenPopup">
+      <span>打开优化窗口</span>
+    </div>
+    <div class="context-menu-divider"></div>
+    <div class="context-menu-item" id="menuUploadContext">
+      <span>上传上下文</span>
+    </div>
+    <div class="context-menu-item" id="menuScreenshot">
+      <span>截图识别</span>
+    </div>
+    <div class="context-menu-divider"></div>
+    <div class="context-menu-item" id="menuChangeIcon">
+      <span>更换图标</span>
+    </div>
+    <div class="context-menu-divider"></div>
+    <div class="context-menu-item" id="menuHide">
+      <span>隐藏悬浮球</span>
+    </div>
+    <div class="context-menu-item" id="menuQuit">
+      <span>退出应用</span>
+    </div>
+  </div>
+  
+  <input type="file" id="fileInput" accept="*" multiple>
+  <input type="file" id="iconInput" accept="image/*">
+
+  <script>
+    const fileInput = document.getElementById('fileInput')
+    const iconInput = document.getElementById('iconInput')
+
+    function handleMenuClick(id, action) {
+      const element = document.getElementById(id)
+      element.addEventListener('click', () => {
+        action()
+      })
+    }
+
+    handleMenuClick('menuOpenPopup', () => {
+      window.electronAPI?.openPopup()
+      window.close()
+    })
+
+    handleMenuClick('menuUploadContext', () => {
+      window.electronAPI?.openContext()
+      window.close()
+    })
+
+    handleMenuClick('menuScreenshot', () => {
+      window.electronAPI?.triggerScreenshot()
+      window.close()
+    })
+
+    let isFileDialogOpen = false
+
+    handleMenuClick('menuChangeIcon', () => {
+      isFileDialogOpen = true
+      iconInput.click()
+      // 给文件对话框一点时间打开，然后重置标记
+      setTimeout(() => { isFileDialogOpen = false }, 500)
+    })
+
+    handleMenuClick('menuHide', () => {
+      window.electronAPI?.hideBall()
+      window.close()
+    })
+
+    handleMenuClick('menuQuit', () => {
+      window.electronAPI?.quitApp()
+    })
+
+    iconInput.addEventListener('change', (e) => {
+      const file = e.target.files[0]
+      if (file) {
+        const reader = new FileReader()
+        reader.onload = (event) => {
+          window.electronAPI?.changeBallIcon(event.target.result)
+        }
+        reader.readAsDataURL(file)
+        window.close()
+      }
+    })
+
+    fileInput.addEventListener('change', (e) => {
+      window.close()
+    })
+
+    window.addEventListener('blur', () => {
+      if (!isFileDialogOpen) {
+        window.close()
+      }
+    })
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        window.close()
+      }
+    })
+  </script>
+</body>
+</html>

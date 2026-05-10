@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>上下文上传</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    
+    .context-window {
+      width: 480px;
+      max-height: 560px;
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+      overflow: hidden;
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      display: flex;
+      flex-direction: column;
+    }
+    
+    .window-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #fafafa;
+    }
+    
+    .window-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #1a1a1a;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    
+    .close-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+      color: #666;
+      font-size: 12px;
+    }
+    
+    .close-btn:hover {
+      background-color: rgba(0, 0, 0, 0.08);
+    }
+    
+    .window-content {
+      padding: 20px;
+      overflow-y: auto;
+      flex: 1;
+    }
+    
+    .input-section {
+      margin-bottom: 16px;
+    }
+    
+    .section-label {
+      font-size: 12px;
+      color: #666;
+      margin-bottom: 8px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    
+    .text-input {
+      width: 100%;
+      min-height: 120px;
+      padding: 12px 14px;
+      border: 1px solid #e0e0e0;
+      border-radius: 8px;
+      font-size: 13px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.15s ease;
+      color: #1a1a1a;
+      background: #fff;
+    }
+    
+    .text-input:focus {
+      border-color: #667eea;
+    }
+    
+    .text-input::placeholder {
+      color: #999;
+    }
+    
+    .upload-section {
+      margin-bottom: 20px;
+    }
+    
+    .upload-area {
+      border: 2px dashed #d0d0d0;
+      border-radius: 8px;
+      padding: 24px;
+      text-align: center;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+      cursor: pointer;
+      background: #fafafa;
+    }
+    
+    .upload-area:hover {
+      border-color: #667eea;
+      background: #f5f5ff;
+    }
+    
+    .upload-area.dragover {
+      border-color: #667eea;
+      background: #f5f5ff;
+    }
+    
+    .upload-icon {
+      font-size: 32px;
+      margin-bottom: 8px;
+    }
+    
+    .upload-text {
+      font-size: 13px;
+      color: #666;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    
+    .upload-hint {
+      font-size: 11px;
+      color: #999;
+      margin-top: 4px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    
+    .preview-section {
+      margin-bottom: 16px;
+      display: none;
+    }
+    
+    .preview-section.show {
+      display: block;
+    }
+    
+    .preview-image {
+      max-width: 100%;
+      max-height: 200px;
+      border-radius: 8px;
+      border: 1px solid #e0e0e0;
+      object-fit: contain;
+    }
+    
+    .remove-preview {
+      margin-top: 8px;
+      font-size: 12px;
+      color: #667eea;
+      cursor: pointer;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    
+    .remove-preview:hover {
+      text-decoration: underline;
+    }
+    
+    .window-footer {
+      padding: 16px 20px;
+      border-top: 1px solid rgba(0, 0, 0, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      background: #fafafa;
+    }
+    
+    .btn {
+      padding: 8px 20px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      border: none;
+      outline: none;
+    }
+    
+    .btn-secondary {
+      background: #f0f0f0;
+      color: #333;
+    }
+    
+    .btn-secondary:hover {
+      background: #e0e0e0;
+    }
+    
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+    
+    .btn-primary:hover {
+      opacity: 0.9;
+    }
+    
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+    
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    
+    #fileInput {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="context-window" id="contextWindow">
+    <div class="window-header">
+      <span class="window-title">上传上下文</span>
+      <div class="close-btn" id="closeBtn">×</div>
+    </div>
+    
+    <div class="window-content">
+      <div class="input-section">
+        <div class="section-label">文本内容</div>
+        <textarea 
+          class="text-input" 
+          id="textInput" 
+          placeholder="输入上下文文本，或粘贴截图..."
+        ></textarea>
+      </div>
+      
+      <div class="upload-section">
+        <div class="section-label">图片上传</div>
+        <div class="upload-area" id="uploadArea">
+          <div class="upload-icon">📷</div>
+          <div class="upload-text">点击或拖拽图片到此处上传</div>
+          <div class="upload-hint">支持 JPG、PNG、GIF 格式，最大 5MB</div>
+        </div>
+      </div>
+      
+      <div class="preview-section" id="previewSection">
+        <img class="preview-image" id="previewImage" src="" alt="预览">
+        <div class="remove-preview" id="removePreview">移除图片</div>
+      </div>
+    </div>
+    
+    <div class="window-footer">
+      <button class="btn btn-secondary" id="clearBtn">清空</button>
+      <button class="btn btn-primary" id="submitBtn">提交上下文</button>
+    </div>
+  </div>
+  
+  <input type="file" id="fileInput" accept="image/*">
+
+  <script>
+    const textInput = document.getElementById('textInput')
+    const uploadArea = document.getElementById('uploadArea')
+    const fileInput = document.getElementById('fileInput')
+    const previewSection = document.getElementById('previewSection')
+    const previewImage = document.getElementById('previewImage')
+    const removePreview = document.getElementById('removePreview')
+    const closeBtn = document.getElementById('closeBtn')
+    const clearBtn = document.getElementById('clearBtn')
+    const submitBtn = document.getElementById('submitBtn')
+    
+    let imageData = null
+
+    closeBtn.addEventListener('click', () => {
+      window.close()
+    })
+
+    uploadArea.addEventListener('click', () => {
+      fileInput.click()
+    })
+
+    uploadArea.addEventListener('dragover', (e) => {
+      e.preventDefault()
+      uploadArea.classList.add('dragover')
+    })
+
+    uploadArea.addEventListener('dragleave', () => {
+      uploadArea.classList.remove('dragover')
+    })
+
+    uploadArea.addEventListener('drop', (e) => {
+      e.preventDefault()
+      uploadArea.classList.remove('dragover')
+      
+      const files = e.dataTransfer.files
+      if (files && files.length > 0) {
+        handleFile(files[0])
+      }
+    })
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0]
+      if (file) {
+        handleFile(file)
+      }
+    })
+
+    function handleFile(file) {
+      if (!file.type.startsWith('image/')) {
+        alert('请上传图片文件')
+        return
+      }
+      
+      const reader = new FileReader()
+      reader.onload = (event) => {
+        imageData = event.target.result
+        previewImage.src = imageData
+        previewSection.classList.add('show')
+      }
+      reader.readAsDataURL(file)
+    }
+
+    removePreview.addEventListener('click', () => {
+      imageData = null
+      previewSection.classList.remove('show')
+      previewImage.src = ''
+    })
+
+    clearBtn.addEventListener('click', () => {
+      textInput.value = ''
+      imageData = null
+      previewSection.classList.remove('show')
+      previewImage.src = ''
+    })
+
+    submitBtn.addEventListener('click', () => {
+      const text = textInput.value.trim()
+      
+      if (!text && !imageData) {
+        alert('请输入文本内容或上传图片')
+        return
+      }
+
+      const contextData = {
+        text: text,
+        image: imageData
+      }
+      
+      window.electronAPI?.submitContext(contextData)
+      window.close()
+    })
+
+    textInput.addEventListener('paste', (e) => {
+      const items = e.clipboardData?.items
+      if (items) {
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].type.startsWith('image/')) {
+            const file = items[i].getAsFile()
+            if (file) {
+              handleFile(file)
+            }
+          }
+        }
+      }
+    })
+
+    window.addEventListener('blur', () => {
+      window.close()
+    })
+  </script>
+</body>
+</html>

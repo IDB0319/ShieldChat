@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>桌宠</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    border: none;
+    outline: none;
+    width: 80px;
+    height: 80px;
+    background: transparent !important;
+    overflow: visible;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .pet-ball {
+    width: 50px;
+    height: 50px;
+    background: url('./pet-icon.jpg') center/cover no-repeat;
+    border-radius: 50%;
+    border: 2.5px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    cursor: grab;
+    user-select: none;
+    -webkit-app-region: drag;
+    transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s ease;
+    flex-shrink: 0;
+  }
+
+  .pet-ball:hover {
+    transform: scale(1.15);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.6);
+  }
+
+  .pet-ball:active {
+    cursor: grabbing;
+    transform: scale(1.1);
+  }
+</style>
+</head>
+<body>
+<div class="pet-ball" id="petBall"></div>
+
+<script>
+  const invoke = window.__TAURI_INTERNALS__.invoke
+  const currentLabel = window.__TAURI_INTERNALS__.metadata.currentWindow.label
+  const ball = document.getElementById('petBall')
+
+  async function getPosition(label) {
+    return invoke('plugin:window|outer_position', { label })
+  }
+  async function savePosition(x, y) {
+    return invoke('save_pet_position', { x, y })
+  }
+
+  // --- Double-click: show popup ---
+  ball.addEventListener('dblclick', async () => {
+    try {
+      const pos = await getPosition('pet')
+      await invoke('plugin:window|set_position', { label: 'popup', x: pos.x + 80, y: pos.y })
+      await invoke('plugin:window|show', { label: 'popup' })
+      await invoke('plugin:window|set_focus', { label: 'popup' })
+    } catch (e) {
+      console.error('Failed to open popup:', e)
+    }
+  })
+
+  // --- Right-click: show context menu ---
+  ball.addEventListener('contextmenu', async (e) => {
+    e.preventDefault()
+    try {
+      const pos = await getPosition('pet')
+      await invoke('plugin:window|set_position', { label: 'menu', x: pos.x + 80, y: pos.y })
+      await invoke('plugin:window|show', { label: 'menu' })
+      await invoke('plugin:window|set_focus', { label: 'menu' })
+    } catch (e) {
+      console.error('Failed to open menu:', e)
+    }
+  })
+
+  // --- Save position periodically ---
+  setInterval(async () => {
+    try {
+      const pos = await getPosition(currentLabel)
+      await savePosition(pos.x, pos.y)
+    } catch (e) { /* ignore */ }
+  }, 3000)
+</script>
+</body>
+</html>
